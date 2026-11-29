@@ -15,8 +15,8 @@ spec:
     spec:
       containers:
         - name: frontend
-          image: taskflow-frontend:v1
-          imagePullPolicy: IfNotPresent
+          image: 570035913949.dkr.ecr.ap-south-1.amazonaws.com/taskflow-frontend:v1
+          imagePullPolicy: Always
           ports:
             - containerPort: 80
           readinessProbe:

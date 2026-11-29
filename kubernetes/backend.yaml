@@ -4,7 +4,7 @@ metadata:
   name: backend
   namespace: taskflow
 spec:
-  replicas: 2
+  replicas: 1
   selector:
     matchLabels:
       app: backend
@@ -15,10 +15,11 @@ spec:
     spec:
       containers:
         - name: backend
-          image: taskflow-backend:v1
-          imagePullPolicy: IfNotPresent
+          image: 570035913949.dkr.ecr.ap-south-1.amazonaws.com/taskflow-backend:v1
+          imagePullPolicy: Always
           ports:
             - containerPort: 5000
+              name: http
           env:
             - name: SECRET_KEY
               valueFrom:
@@ -45,29 +46,35 @@ spec:
                 secretKeyRef:
                   name: taskflow-secrets
                   key: POSTGRES_DB
-            - name: DATABASE_URL
-              value: "postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)"
-            - name: CORS_ORIGINS
-              value: "http://localhost:8080"
           command:
-            - gunicorn
-            - --bind
-            - 0.0.0.0:5000
-            - --workers
-            - "2"
-            - run:app
+            - /bin/sh
+            - -c
+            - |
+              export DATABASE_URL="$(python -c 'import os, urllib.parse; print("postgresql+psycopg://" + urllib.parse.quote(os.environ["POSTGRES_USER"], safe="") + ":" + urllib.parse.quote(os.environ["POSTGRES_PASSWORD"], safe="") + "@postgres:5432/" + urllib.parse.quote(os.environ["POSTGRES_DB"], safe=""))')"
+              exec gunicorn --bind 0.0.0.0:5000 --workers 2 run:app
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 512Mi
           readinessProbe:
             httpGet:
               path: /api/v1/ready
               port: 5000
             initialDelaySeconds: 10
             periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 6
           livenessProbe:
             httpGet:
               path: /api/v1/health
               port: 5000
             initialDelaySeconds: 20
             periodSeconds: 10
+            timeoutSeconds: 5
+            failureThreshold: 6
 ---
 apiVersion: v1
 kind: Service
@@ -79,5 +86,6 @@ spec:
   selector:
     app: backend
   ports:
-    - port: 5000
+    - name: http
+      port: 5000
       targetPort: 5000
