@@ -22,7 +22,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: backend
-          image: 570035913949.dkr.ecr.ap-south-1.amazonaws.com/taskflow-backend:808240093eb1f56882dae1c765b0d1f14681c81f
+          image: 570035913949.dkr.ecr.ap-south-1.amazonaws.com/taskflow-backend:9f62ee6daea0f500e090912eb84aed3f696561be
           imagePullPolicy: Always
           securityContext:
             allowPrivilegeEscalation: false

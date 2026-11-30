@@ -22,7 +22,7 @@ spec:
 
       containers:
         - name: migration
-          image: 570035913949.dkr.ecr.ap-south-1.amazonaws.com/taskflow-backend:v1
+          image: 570035913949.dkr.ecr.ap-south-1.amazonaws.com/taskflow-backend:9f62ee6daea0f500e090912eb84aed3f696561be
           imagePullPolicy: Always
 
           securityContext:
