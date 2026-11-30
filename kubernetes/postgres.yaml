@@ -26,13 +26,30 @@ spec:
       labels:
         app: postgres
     spec:
+      automountServiceAccountToken: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+
       containers:
         - name: postgres
           image: postgres:17
           imagePullPolicy: IfNotPresent
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop:
+                - ALL
+
           ports:
             - containerPort: 5432
               name: postgres
+
           env:
             - name: POSTGRES_USER
               valueFrom:
@@ -51,6 +68,7 @@ spec:
                   key: POSTGRES_DB
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
+
           resources:
             requests:
               cpu: 100m
@@ -58,9 +76,11 @@ spec:
             limits:
               cpu: 500m
               memory: 512Mi
+
           volumeMounts:
             - name: postgres-storage
               mountPath: /var/lib/postgresql/data
+
           readinessProbe:
             exec:
               command:
@@ -71,6 +91,7 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 3
             failureThreshold: 6
+
           livenessProbe:
             exec:
               command:
@@ -81,6 +102,7 @@ spec:
             periodSeconds: 10
             timeoutSeconds: 5
             failureThreshold: 6
+
       volumes:
         - name: postgres-storage
           persistentVolumeClaim:
