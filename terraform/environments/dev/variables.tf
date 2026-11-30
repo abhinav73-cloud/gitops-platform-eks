@@ -16,6 +16,12 @@ variable "cluster_name" {
   default     = "taskflow-dev-eks"
 }
 
+variable "kubernetes_version" {
+  description = "Kubernetes version for EKS"
+  type        = string
+  default     = "1.37"
+}
+
 variable "vpc_cidr" {
   description = "CIDR block for the development VPC"
   type        = string
@@ -29,9 +35,38 @@ variable "public_subnet_cidrs" {
 }
 
 variable "availability_zones" {
-  description = "Availability Zones for public subnets"
+  description = "Availability Zones"
   type        = list(string)
   default     = ["ap-south-1a", "ap-south-1b"]
+}
+
+variable "instance_types" {
+  description = "EC2 worker node instance types"
+  type        = list(string)
+  default     = ["t3.small"]
+}
+
+variable "desired_size" {
+  description = "Desired worker node count"
+  type        = number
+  default     = 3
+}
+
+variable "min_size" {
+  description = "Minimum worker node count"
+  type        = number
+  default     = 1
+}
+
+variable "max_size" {
+  description = "Maximum worker node count"
+  type        = number
+  default     = 3
+}
+
+variable "cluster_endpoint_public_access_cidrs" {
+  description = "Allowed IP addresses for EKS API access"
+  type        = list(string)
 }
 
 variable "tags" {

@@ -1,0 +1,9 @@
+clusterName: taskflow-dev-eks
+region: ap-south-1
+vpcId: vpc-091044b72a19d811c
+
+serviceAccount:
+  create: true
+  name: aws-load-balancer-controller
+  annotations:
+    eks.amazonaws.com/role-arn: arn:aws:iam::570035913949:role/taskflow-dev-eks-aws-load-balancer-controller

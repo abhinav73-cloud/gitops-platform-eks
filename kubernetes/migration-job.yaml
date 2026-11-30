@@ -10,8 +10,8 @@ spec:
       restartPolicy: OnFailure
       containers:
         - name: migration
-          image: taskflow-backend:v1
-          imagePullPolicy: IfNotPresent
+          image: 570035913949.dkr.ecr.ap-south-1.amazonaws.com/taskflow-backend:v1
+          imagePullPolicy: Always
           env:
             - name: SECRET_KEY
               valueFrom:
@@ -38,11 +38,9 @@ spec:
                 secretKeyRef:
                   name: taskflow-secrets
                   key: POSTGRES_DB
-            - name: DATABASE_URL
-              value: "postgresql+psycopg://$(POSTGRES_USER):$(POSTGRES_PASSWORD)@postgres:5432/$(POSTGRES_DB)"
           command:
-            - flask
-            - --app
-            - run.py
-            - db
-            - upgrade
+            - /bin/sh
+            - -c
+            - |
+              export DATABASE_URL="$(python -c 'import os, urllib.parse; print("postgresql+psycopg://" + urllib.parse.quote(os.environ["POSTGRES_USER"], safe="") + ":" + urllib.parse.quote(os.environ["POSTGRES_PASSWORD"], safe="") + "@postgres:5432/" + urllib.parse.quote(os.environ["POSTGRES_DB"], safe=""))')"
+              exec flask --app run.py db upgrade
