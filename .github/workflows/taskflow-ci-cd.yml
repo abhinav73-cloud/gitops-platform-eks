@@ -1,0 +1,155 @@
+name: TaskFlow CI/CD
+
+on:
+  push:
+    branches:
+      - main
+    paths:
+      - "application/**"
+      - "frontend/**"
+      - ".github/workflows/taskflow-ci-cd.yml"
+
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: taskflow-main
+  cancel-in-progress: false
+
+env:
+  AWS_REGION: ap-south-1
+  AWS_ROLE_ARN: arn:aws:iam::570035913949:role/taskflow-dev-eks-github-actions-role
+  ECR_REGISTRY: 570035913949.dkr.ecr.ap-south-1.amazonaws.com
+  BACKEND_REPOSITORY: taskflow-backend
+  FRONTEND_REPOSITORY: taskflow-frontend
+
+jobs:
+  build-test-deploy:
+    name: Test, Build and Deploy
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      # -------------------------------
+      # Backend validation
+      # -------------------------------
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r application/requirements.txt
+
+      - name: Validate backend Python files
+        run: |
+          python -m compileall -q application/run.py application/src
+          echo "Backend Python compilation successful."
+
+      # -------------------------------
+      # Frontend validation
+      # -------------------------------
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Lint frontend
+        working-directory: frontend
+        run: npm run lint
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
+
+      # -------------------------------
+      # AWS OIDC authentication
+      # -------------------------------
+
+      - name: Configure AWS credentials
+        uses: aws-actions/configure-aws-credentials@v4
+        with:
+          role-to-assume: ${{ env.AWS_ROLE_ARN }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Verify AWS identity
+        run: aws sts get-caller-identity
+
+      # -------------------------------
+      # ECR authentication
+      # -------------------------------
+
+      - name: Log in to Amazon ECR
+        id: ecr-login
+        uses: aws-actions/amazon-ecr-login@v2
+
+      # -------------------------------
+      # Build and push backend
+      # -------------------------------
+
+      - name: Build and push backend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./application
+          push: true
+          tags: |
+            ${{ env.ECR_REGISTRY }}/${{ env.BACKEND_REPOSITORY }}:${{ github.sha }}
+            ${{ env.ECR_REGISTRY }}/${{ env.BACKEND_REPOSITORY }}:latest
+
+      # -------------------------------
+      # Build and push frontend
+      # -------------------------------
+
+      - name: Build and push frontend image
+        uses: docker/build-push-action@v6
+        with:
+          context: ./frontend
+          push: true
+          build-args: |
+            VITE_API_BASE_URL=/api/v1
+          tags: |
+            ${{ env.ECR_REGISTRY }}/${{ env.FRONTEND_REPOSITORY }}:${{ github.sha }}
+            ${{ env.ECR_REGISTRY }}/${{ env.FRONTEND_REPOSITORY }}:latest
+
+      # -------------------------------
+      # GitOps manifest update
+      # -------------------------------
+
+      - name: Update Kubernetes image tags
+        run: |
+          sed -i "s|${ECR_REGISTRY}/${BACKEND_REPOSITORY}:.*|${ECR_REGISTRY}/${BACKEND_REPOSITORY}:${GITHUB_SHA}|" kubernetes/backend.yaml
+
+          sed -i "s|${ECR_REGISTRY}/${FRONTEND_REPOSITORY}:.*|${ECR_REGISTRY}/${FRONTEND_REPOSITORY}:${GITHUB_SHA}|" kubernetes/frontend.yaml
+
+          echo "Updated Kubernetes image references:"
+          grep -n "image:" kubernetes/backend.yaml
+          grep -n "image:" kubernetes/frontend.yaml
+
+      - name: Commit GitOps changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add kubernetes/backend.yaml kubernetes/frontend.yaml
+
+          if git diff --cached --quiet; then
+            echo "No Kubernetes manifest changes to commit."
+          else
+            git commit -m "chore(gitops): deploy ${GITHUB_SHA}"
+            git push origin HEAD:main
+          fi
