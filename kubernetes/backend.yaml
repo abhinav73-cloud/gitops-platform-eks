@@ -15,7 +15,7 @@ spec:
     spec:
       containers:
         - name: backend
-          image: 570035913949.dkr.ecr.ap-south-1.amazonaws.com/taskflow-backend:v1
+          image: 570035913949.dkr.ecr.ap-south-1.amazonaws.com/taskflow-backend:808240093eb1f56882dae1c765b0d1f14681c81f
           imagePullPolicy: Always
           ports:
             - containerPort: 5000
