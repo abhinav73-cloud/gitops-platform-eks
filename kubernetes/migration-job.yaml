@@ -3,15 +3,35 @@ kind: Job
 metadata:
   name: taskflow-migration
   namespace: taskflow
+  annotations:
+    argocd.argoproj.io/hook: PreSync
+    argocd.argoproj.io/hook-delete-policy: BeforeHookCreation,HookSucceeded
 spec:
   backoffLimit: 3
   template:
     spec:
       restartPolicy: OnFailure
+      automountServiceAccountToken: false
+
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+
       containers:
         - name: migration
           image: 570035913949.dkr.ecr.ap-south-1.amazonaws.com/taskflow-backend:v1
           imagePullPolicy: Always
+
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+
           env:
             - name: SECRET_KEY
               valueFrom:
@@ -38,9 +58,18 @@ spec:
                 secretKeyRef:
                   name: taskflow-secrets
                   key: POSTGRES_DB
+
           command:
             - /bin/sh
             - -c
             - |
               export DATABASE_URL="$(python -c 'import os, urllib.parse; print("postgresql+psycopg://" + urllib.parse.quote(os.environ["POSTGRES_USER"], safe="") + ":" + urllib.parse.quote(os.environ["POSTGRES_PASSWORD"], safe="") + "@postgres:5432/" + urllib.parse.quote(os.environ["POSTGRES_DB"], safe=""))')"
               exec flask --app run.py db upgrade
+
+          volumeMounts:
+            - name: migration-tmp
+              mountPath: /tmp
+
+      volumes:
+        - name: migration-tmp
+          emptyDir: {}

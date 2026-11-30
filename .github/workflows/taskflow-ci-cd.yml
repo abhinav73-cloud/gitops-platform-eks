@@ -148,10 +148,13 @@ jobs:
         run: |
           sed -i "s|${ECR_REGISTRY}/${BACKEND_REPOSITORY}:.*|${ECR_REGISTRY}/${BACKEND_REPOSITORY}:${GITHUB_SHA}|" kubernetes/backend.yaml
 
+          sed -i "s|${ECR_REGISTRY}/${BACKEND_REPOSITORY}:.*|${ECR_REGISTRY}/${BACKEND_REPOSITORY}:${GITHUB_SHA}|" kubernetes/migration-job.yaml
+
           sed -i "s|${ECR_REGISTRY}/${FRONTEND_REPOSITORY}:.*|${ECR_REGISTRY}/${FRONTEND_REPOSITORY}:${GITHUB_SHA}|" kubernetes/frontend.yaml
 
           echo "Updated Kubernetes image references:"
           grep -n "image:" kubernetes/backend.yaml
+          grep -n "image:" kubernetes/migration-job.yaml
           grep -n "image:" kubernetes/frontend.yaml
 
       - name: Commit GitOps changes
@@ -159,7 +162,7 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 
-          git add kubernetes/backend.yaml kubernetes/frontend.yaml
+          git add kubernetes/backend.yaml kubernetes/frontend.yaml kubernetes/migration-job.yaml
 
           if git diff --cached --quiet; then
             echo "No Kubernetes manifest changes to commit."
